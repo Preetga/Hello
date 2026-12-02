@@ -1,36 +1,33 @@
 pipeline {
     agent any
 
+    tools {
+        jdk 'JDK-25'
+        maven 'Maven-3.10'
+    }
+
     stages {
-
-        stage('Checkout') {
+        stage('Build and Test') {
             steps {
-                echo 'Checking out source code'
+                sh 'mvn clean verify'
             }
         }
 
-        stage('Compile') {
+        stage('SonarQube Analysis') {
             steps {
-                echo 'Compiling Java program'
-                bat 'javac HelloWorld.java'
-            }
-        }
-
-        stage('Run') {
-            steps {
-                echo 'Executing Java program'
-                bat 'java HelloWorld'
+                withSonarQubeEnv('SonarQube-Local') {
+                    sh 'mvn sonar:sonar -Dsonar.projectKey=sqa_7cf2d77faad818190de16a0c003c4af49893cdcc'
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'Build Successful!'
+            echo 'Build, tests, and SonarQube analysis succeeded.'
         }
-
         failure {
-            echo 'Build Failed!'
+            echo 'Pipeline failed. Check the Console Output.'
         }
     }
 }
