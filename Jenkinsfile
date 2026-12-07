@@ -1,23 +1,28 @@
 pipeline {
     agent any
 
+    tools {
+        maven 'Maven-3.10'
+    }
+
     environment {
         DOCKER_IMAGE = 'preethamlmd/jenkins-java-app'
         DOCKER_CREDENTIALS = 'dockerhub-credentials'
     }
 
     stages {
-
         stage('Checkout') {
             steps {
-                git branch: 'main',
-                    url: 'https://github.com/Preetga/Hello.git'
+                // Jenkins already checks out the repository for a Pipeline-from-SCM job.
+                echo 'Source code checked out.'
             }
         }
 
         stage('Build Application') {
             steps {
-                sh 'mvn clean package'
+                dir('Calculator_new') {
+                    sh 'mvn clean package'
+                }
             }
         }
 
@@ -32,17 +37,9 @@ pipeline {
         stage('Push Docker Image') {
             steps {
                 script {
-                    docker.withRegistry(
-                        'https://index.docker.io/v1/',
-                        DOCKER_CREDENTIALS
-                    ) {
-                        docker.image(
-                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
-                        ).push()
-
-                        docker.image(
-                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
-                        ).push('latest')
+                    docker.withRegistry('https://index.docker.io/v1/', DOCKER_CREDENTIALS) {
+                        docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}").push()
+                        docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}").push('latest')
                     }
                 }
             }
@@ -53,7 +50,6 @@ pipeline {
         success {
             echo 'Docker image successfully pushed to Docker Hub!'
         }
-
         failure {
             echo 'Pipeline execution failed!'
         }
