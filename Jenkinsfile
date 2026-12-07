@@ -1,25 +1,48 @@
-pipeline {
+ipeline {
     agent any
 
-    tools {
-        jdk 'JDK-25'
-        maven 'Maven-3.10'
+    environment {
+        DOCKER_IMAGE = 'preethamlmd/jenkins-java-app'
+        DOCKER_CREDENTIALS = 'dockerhub-credentials'
     }
 
     stages {
-        stage('Build and Test') {
+
+        stage('Checkout') {
             steps {
-                dir('Calculator_new') {
-                    sh 'mvn clean verify'
+                git branch: 'main',
+                    url: 'https://github.com/Preetga/Hello.git'
+            }
+        }
+
+        stage('Build Application') {
+            steps {
+                sh 'mvn clean package'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    docker.build("${DOCKER_IMAGE}:${BUILD_NUMBER}")
                 }
             }
         }
 
-        stage('SonarQube Analysis') {
+        stage('Push Docker Image') {
             steps {
-                dir('Calculator_new') {
-                    withSonarQubeEnv('SonarQube-Local') {
-                        sh 'mvn sonar:sonar -Dsonar.projectKey=sqa_7cf2d77faad818190de16a0c003c4af49893cdcc'
+                script {
+                    docker.withRegistry(
+                        'https://index.docker.io/v1/',
+                        DOCKER_CREDENTIALS
+                    ) {
+                        docker.image(
+                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
+                        ).push()
+
+                        docker.image(
+                            "${DOCKER_IMAGE}:${BUILD_NUMBER}"
+                        ).push('latest')
                     }
                 }
             }
@@ -28,12 +51,11 @@ pipeline {
 
     post {
         success {
-            echo 'Build, tests, and SonarQube analysis succeeded.'
-            slackSend(channel: '#jenkins-notifications', message: "SUCCESS: ${env.JOB_NAME} build #${env.BUILD_NUMBER}")
+            echo 'Docker image successfully pushed to Docker Hub!'
         }
+
         failure {
-            echo 'Pipeline failed. Check the Console Output.'
-            slackSend(channel: '#jenkins-notifications', message: "FAILURE: ${env.JOB_NAME} build #${env.BUILD_NUMBER}")
+            echo 'Pipeline execution failed!'
         }
     }
 }
