@@ -7,14 +7,11 @@ pipeline {
 
     environment {
         DOCKER_IMAGE = 'preethamlmd/jenkins-java-app'
-        DOCKER_CREDENTIALS = 'Slack'
-        PATH = "/Users/preethamm/.docker/bin:${env.PATH}"
     }
 
     stages {
         stage('Checkout') {
             steps {
-                // Jenkins already checks out the repository for a Pipeline-from-SCM job.
                 echo 'Source code checked out.'
             }
         }
@@ -29,19 +26,30 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                script {
-                    docker.build("${DOCKER_IMAGE}:${BUILD_NUMBER}")
-                }
+                sh '''
+                    /Users/preethamm/.docker/bin/docker build \
+                        -t "$DOCKER_IMAGE:$BUILD_NUMBER" .
+                '''
             }
         }
 
         stage('Push Docker Image') {
             steps {
-                script {
-                    docker.withRegistry('https://index.docker.io/v1/', DOCKER_CREDENTIALS) {
-                        docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}").push()
-                        docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}").push('latest')
-                    }
+                withCredentials([usernamePassword(
+                    credentialsId: 'Slack',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_PASSWORD'
+                )]) {
+                    sh '''
+                        set +x
+                        printf '%s' "$DOCKERHUB_PASSWORD" | \
+                            /Users/preethamm/.docker/bin/docker login \
+                            --username "$DOCKERHUB_USER" --password-stdin
+                        /Users/preethamm/.docker/bin/docker push \
+                            "$DOCKER_IMAGE:$BUILD_NUMBER"
+                        /Users/preethamm/.docker/bin/docker push \
+                            "$DOCKER_IMAGE:latest"
+                    '''
                 }
             }
         }
