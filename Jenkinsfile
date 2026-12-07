@@ -8,6 +8,8 @@ pipeline {
     environment {
         DOCKER_IMAGE = 'preethamlmd/jenkins-java-app'
         DOCKER_CREDENTIALS = 'dockerhub-credentials'
+        PATH+DOCKER = '/Users/preethamm/.docker/bin'
+
     }
 
     stages {
